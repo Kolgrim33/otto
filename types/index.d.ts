@@ -1,0 +1,10 @@
+export type Outcome = 'pass' | 'fail' | 'unclear' | 'running'
+export type Verdict = 'pass' | 'fail' | 'unsure'
+export type Check = { command: string; outcome: Outcome }
+export type Proof = { verdict: Verdict; checks: Check[]; unverified: string[]; changed: number }
+
+declare module 'claude-code' {
+  interface PluginState {
+    'proof-card': { proof: Proof | null }
+  }
+}

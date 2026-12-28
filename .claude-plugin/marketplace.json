@@ -1,0 +1,5 @@
+{
+  "name": "proof-card",
+  "owner": { "name": "Kolgrim33" },
+  "plugins": [{ "name": "proof-card", "source": "./", "description": "A card saying what was really checked after Claude changes code" }]
+}
