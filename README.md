@@ -1,18 +1,44 @@
-# proof-card
+<div align="center">
 
-A Claude Code mod. When Claude changes files or runs a check, a card above the prompt says what was really verified, while a little octopus looks over the changed files:
+# 🐙 proof-card
 
-- **Verified**: the checks passed and no file changed since.
-- **A check failed**.
-- **Not proven**: files changed with no check after, or a pipe or `;` hid the exit code.
+**"Done!" But was it checked?**
 
-A failed check shows the line that broke. **Fix it** and **Verify** send Claude one short prompt.
+A Claude Code mod that shows what was *actually* verified after Claude changes your code,<br>
+with a little octopus who inspects the files and stamps the verdict.
 
-`/proof` replays it. The `animate` option turns the animation off.
+<img src="docs/verified.gif" alt="An octopus looks over three files with a magnifying glass, then a green check mark is stamped and it hops happily" width="400">
+
+</div>
+
+## Three verdicts
+
+| | Verdict | When |
+|---|---|---|
+| <img src="docs/verified.gif" alt="" width="220"> | 🟢 **Verified** | Every check passed and no file changed since. |
+| <img src="docs/failed.gif" alt="" width="220"> | 🔴 **A check failed** | A test, build or lint failed. The card shows the line that broke. |
+| <img src="docs/not-proven.gif" alt="" width="220"> | 🟠 **Not proven** | Files changed with no check after, or the exit code can't be trusted. |
+
+## What it catches
+
+- **Edits after the last test run.** The card names the files nothing has checked.
+- **Hidden failures.** `cargo test | tail` exits with `tail`'s status, so it is not counted as a pass.
+- **No check at all.** Code changed and nothing ran.
+
+## On the card
+
+| Button or command | What it does |
+|---|---|
+| **Fix it** | Asks Claude to fix the failing check and rerun it. |
+| **Verify** | Asks Claude to run the tests or build for the changed files. |
+| **Dismiss** | Closes the card. Your next message does too. |
+| `/proof` | Replays the last card. |
+
+Reach the buttons by clicking them, or with `ctrl+x` then `tab`.
 
 ## Install
 
-Needs Rust.
+You need [Rust](https://rustup.rs) 1.85 or later and a Claude Code version that supports mods.
 
 ```sh
 git clone https://github.com/Kolgrim33/proof-card
@@ -20,21 +46,59 @@ cd proof-card
 cargo build --release
 ```
 
-Then add the folder to `CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json` under `env`.
+Then add the folder to `~/.claude/settings.json` and restart Claude Code:
 
-## Cost
+```json
+{
+  "env": {
+    "CLAUDE_CODE_PLUGIN_DIRS": "/full/path/to/proof-card"
+  }
+}
+```
 
-The logic and drawing are Rust with no dependencies. The mod never calls a model and adds nothing to your prompts. Tokens are spent only when you press **Fix it** or **Verify**, plus a one-line reply for `/proof`.
+If you already load other mods, add the path to the existing value, separated by `:`.
+
+To stop the animation, turn off **Animate the card** (`animate`) in the mod's settings.
+
+## Token use
+
+The mod never calls a model and adds nothing to your prompts. Checking and drawing happen locally.
+Tokens are spent only when you press **Fix it** or **Verify** (one short prompt, plus the work Claude then does),
+and a one-line reply when you run `/proof`.
+
+## Checks it recognises
+
+| Tool | Commands |
+|---|---|
+| Rust | `cargo test`, `check`, `clippy`, `build`, `nextest` |
+| Go | `go test`, `vet`, `build` |
+| JavaScript | `npm`, `pnpm`, `yarn`, `bun` with `test`, `lint`, `build`, `typecheck`; `jest`, `vitest`, `tsc`, `eslint` |
+| Python | `pytest`, `mypy`, `ruff`, `python -m unittest` |
+| Others | `make test`, `make check`, `gradle`/`mvn` with `test`, `check`, `verify`; `claude plugin test`, `validate` |
 
 ## Limits
 
-Only common test, build and lint commands are recognised. Shell edits are seen only in git repositories. A background check stays "still running". A file edited while a check runs counts as checked.
+- Other commands are not counted as checks.
+- Edits made by shell commands are only seen inside a git repository.
+- A check run in the background stays "still running".
+- A file edited while a check is running counts as checked.
+- The octopus is drawn in the terminal only. Elsewhere the card is text.
 
-## Test
+## How it works
+
+| File | What's in it |
+|---|---|
+| `src/main.rs` | spots checks, reads their results, decides the verdict |
+| `src/scene.rs` | draws the octopus, frame by frame |
+| `hooks/register.tsx` | the thin layer Claude Code needs: watches tool calls and shows the card |
+
+No Rust dependencies.
 
 ```sh
 cargo test
 claude plugin test .
 ```
 
-Fan-made. Not made, endorsed or supported by Anthropic.
+---
+
+<sub>Fan-made. Not made, endorsed or supported by Anthropic.</sub>
