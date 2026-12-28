@@ -101,4 +101,6 @@ claude plugin test .
 
 ---
 
+[MIT license](LICENSE)
+
 <sub>Fan-made. Not made, endorsed or supported by Anthropic.</sub>
