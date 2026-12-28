@@ -124,7 +124,7 @@ fn main() {
             let (Ok(files), Ok(unchecked)) = (files.parse(), unchecked.parse()) else { std::process::exit(2) };
             let v = verdict(&args[3..], unchecked);
             println!("{}", v.name());
-            (0..scene::FRAMES).for_each(|t| println!("{}", scene::cells(&scene::pixels(t, v, files))));
+            (0..scene::FRAMES + scene::LOOP).for_each(|t| println!("{}", scene::cells(&scene::pixels(t, v, files))));
         }
         _ => {
             eprintln!("usage: proof-card check <failed> <background> | card <files> <unchecked> [outcome...]");

@@ -49,14 +49,14 @@ async function play($: EngineInterface, live: Live, card: Omit<Proof, 'verdict' 
   const [verdict = 'unsure', ...frames] = await rust($, args)
   live.frames = frames
   // The last picture is kept with the card: a reload forgets `live`.
-  const found: Proof = { ...card, verdict: verdict as Verdict, still: frames.at(-1) ?? '' }
+  const found: Proof = { ...card, verdict: verdict as Verdict, still: frames[FRAMES - 1] ?? '' }
   if (live.animate && live.frames.length > 1) {
     live.frame = 0
     live.timer = $.clock.every(FRAME_MS, () => {
-      live.frame += 1
+      // The entrance plays once, then the rest goes round until the card is dismissed.
+      live.frame = live.frame + 1 < live.frames.length ? live.frame + 1 : FRAMES
       const art = live.frames[live.frame]
       if (live.site !== undefined && art !== undefined) void $.ui.blit({ requestId: live.site, key: KEY, cells: art })
-      if (live.frame >= FRAMES - 1) stop(live)
     })
   }
   await update($, proof, () => found)

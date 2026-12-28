@@ -3,8 +3,9 @@
 pub const WIDTH: usize = 48;
 pub const ROWS: usize = 9;
 const HEIGHT: usize = ROWS * 2;
-/// The last frame is where it stays.
+/// The entrance. After it, the next `LOOP` frames go round for as long as the card is up.
 pub const FRAMES: i32 = 60;
+pub const LOOP: i32 = 32;
 const STAMPS: i32 = 40;
 
 const CLEAR: u32 = 0x0100_0000;
@@ -118,6 +119,7 @@ pub fn pixels(t: i32, verdict: Verdict, files: usize) -> [u32; WIDTH * HEIGHT] {
     let is_stamped = t >= STAMPS;
     let after = t - STAMPS - 3;
     let is_done = after >= 0;
+    let idle = (t >= FRAMES).then(|| (t - FRAMES) % LOOP);
     // The glass travels over the files on the end of an outstretched arm.
     let reach = ease(t, 10, 15) - ease(t, STAMPS - 9, STAMPS - 4);
     let glass = 19 + (ease(t, 15, STAMPS - 10) * ((sheets - 1) * 7) as f32).round() as i32;
@@ -143,17 +145,22 @@ pub fn pixels(t: i32, verdict: Verdict, files: usize) -> [u32; WIDTH * HEIGHT] {
     };
     let shake = if verdict == Verdict::Fail && is_done && after < 10 { 1 - 2 * (after % 2) } else { 0 };
     let is_sad = verdict == Verdict::Fail && is_done;
-    let (x, y) = (1 + shake, 3 + rise - hop + i32::from(is_sad));
+    let bob = i32::from(!is_sad && idle.is_some_and(|p| p >= LOOP / 2));
+    let (x, y) = (1 + shake, 3 + rise - hop + i32::from(is_sad) + bob);
     c.sprite(x, y, &HEAD, 0);
-    let is_still = t >= FRAMES - 1 || is_sad;
-    let arms = if is_still { 0 } else { (t / 4 % 2) as usize };
+    // Sad arms barely stir.
+    let arms = match idle {
+        Some(p) => (p / if is_sad { 16 } else { 8 } % 2) as usize,
+        None if t == FRAMES - 1 || is_sad => 0,
+        None => (t / 4 % 2) as usize,
+    };
     c.sprite(x, y + 11, &ARMS[arms], 0);
 
     let eye = if verdict == Verdict::Pass && is_done {
         HAPPY
     } else if is_sad {
         SAD
-    } else if t % 27 == 24 {
+    } else if t % 27 == 24 || idle.is_some_and(|p| (20..23).contains(&p)) {
         SHUT
     } else {
         OPEN
@@ -175,6 +182,10 @@ pub fn pixels(t: i32, verdict: Verdict, files: usize) -> [u32; WIDTH * HEIGHT] {
             c.rect(x + 9, y + 9, 1, 1, INK);
         }
         _ => c.rect(x + 7, y + 9, 2, 1, INK),
+    }
+    // A tear rolls down.
+    if let Some(p) = idle.filter(|_| is_sad) {
+        c.rect(x + 3, y + 9 + p / 8, 1, 2, GLASS);
     }
 
     if reach > 0.0 {
@@ -204,7 +215,8 @@ pub fn pixels(t: i32, verdict: Verdict, files: usize) -> [u32; WIDTH * HEIGHT] {
 
     // The stamp comes down hard and throws dust.
     if t >= STAMPS - 4 {
-        let top = (-9.0 + ease(t, STAMPS - 4, STAMPS) * 13.0).round() as i32;
+        let float = i32::from(verdict == Verdict::Unsure && idle.is_some_and(|p| p % 16 >= 8));
+        let top = (-9.0 + ease(t, STAMPS - 4, STAMPS) * 13.0).round() as i32 - float;
         c.sprite(40, top, &verdict.mark(), if is_stamped { verdict.tint() } else { LINE });
         let u = t - STAMPS;
         if (0..6).contains(&u) {
@@ -219,6 +231,16 @@ pub fn pixels(t: i32, verdict: Verdict, files: usize) -> [u32; WIDTH * HEIGHT] {
                 c.rect(sx, sy - 1, 1, 3, GOLD);
                 c.rect(sx, sy, 1, 1, WHITE);
             }
+        }
+    }
+    if let Some(p) = idle {
+        if p < 24 {
+            c.rect(1 + (p / 6) % 2, 12 - p / 2, 1, 1, GLASS);
+        }
+        if verdict == Verdict::Pass && p % 16 < 6 {
+            let (sx, sy) = if p < 16 { (17, 3) } else { (38, 13) };
+            c.rect(sx - 1, sy, 3, 1, GOLD);
+            c.rect(sx, sy - 1, 1, 3, GOLD);
         }
     }
     c.0
@@ -266,12 +288,20 @@ mod tests {
     fn every_frame_draws_and_each_verdict_ends_differently() {
         let all = [Verdict::Pass, Verdict::Fail, Verdict::Unsure];
         for v in all {
-            for t in 0..FRAMES {
+            for t in 0..FRAMES + LOOP {
                 assert_eq!(cells(&pixels(t, v, 3)).len(), WIDTH * ROWS * 16);
             }
         }
         let ends: std::collections::HashSet<String> = all.iter().map(|&v| cells(&pixels(FRAMES - 1, v, 2))).collect();
         assert_eq!(ends.len(), 3);
+    }
+
+    #[test]
+    fn it_keeps_moving_after_the_entrance() {
+        for v in [Verdict::Pass, Verdict::Fail, Verdict::Unsure] {
+            let shapes: std::collections::HashSet<String> = (FRAMES..FRAMES + LOOP).map(|t| cells(&pixels(t, v, 2))).collect();
+            assert!(shapes.len() > 3, "{}", v.name());
+        }
     }
 
     #[test]
