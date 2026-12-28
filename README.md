@@ -1,6 +1,6 @@
 # proof-card
 
-A Claude Code mod. When Claude changes files or runs a check, a card above the prompt says what was really verified:
+A Claude Code mod. When Claude changes files or runs a check, a card above the prompt says what was really verified, while a little octopus looks over the changed files:
 
 - **Verified**: the checks passed and no file changed since.
 - **A check failed**.
@@ -26,4 +26,4 @@ Only common test, build and lint commands are recognised. Shell edits are seen o
 claude plugin test .
 ```
 
-Fan-made. Not made, endorsed or supported by Anthropic. The Claude spark belongs to Anthropic.
+Fan-made. Not made, endorsed or supported by Anthropic.

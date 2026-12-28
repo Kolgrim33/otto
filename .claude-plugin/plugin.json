@@ -1,7 +1,7 @@
 {
   "name": "proof-card",
   "version": "0.1.0",
-  "description": "A card saying what was really checked after Claude changes code, with an animated spark that stamps the verdict",
+  "description": "A card saying what was really checked after Claude changes code, with an animated octopus that stamps the verdict",
   "types": "./types/index.d.ts",
   "userConfig": {
     "animate": { "type": "boolean", "title": "Animate the card", "description": "Turn off for a still picture", "default": true }

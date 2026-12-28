@@ -7,8 +7,10 @@ export const FRAMES = 52
 const STAMPS = 34
 
 const DEFAULT = 0x01000000
-const BODY = 0xd97757
-const SHADE = 0xb85c3e
+const BODY = 0x9b6fd4
+const SHADE = 0x7449b0
+const SHINE = 0xc9a8ef
+const INK = 0x1c1230
 const WHITE = 0xf4f1ea
 const LINE = 0x9a9a9a
 const GOLD = 0xe8b84a
@@ -49,31 +51,51 @@ export function pixels(t: number, verdict: Verdict, files: number): number[] {
     for (let line = 0; line < 3; line++) r(x + 1, 8 + line * 2, 2, 1, isStamped ? WHITE : isRead ? BODY : LINE)
   }
 
-  // The spark rolls in, goes along the files, then steps back to see what it found.
+  // The octopus swims in, goes along the files, then steps back to see what it found.
   const walk = ease(t, 0, 10) * 11 + ease(t, 10, STAMPS - 6) * (sheets - 1) * 6 - ease(t, STAMPS - 6, STAMPS) * (sheets - 1) * 6
   const after = t - STAMPS - 4
-  const hop = verdict === 'pass' && after >= 0 && after < 12 ? Math.abs(Math.sin((after / 6) * Math.PI)) * 2 : 0
-  const shake = verdict === 'fail' && after >= 0 && after < 10 ? (after % 2 === 0 ? 1 : -1) : 0
+  const isDone = after >= 0
+  const hop = verdict === 'pass' && isDone && after < 12 ? Math.abs(Math.sin((after / 6) * Math.PI)) * 2 : 0
+  const shake = verdict === 'fail' && isDone && after < 10 ? (after % 2 === 0 ? 1 : -1) : 0
+  const isSad = verdict === 'fail' && isDone
   const cx = Math.round(-6 + walk + shake)
-  const cy = Math.round(7 - hop + (verdict === 'fail' && after >= 0 ? 1 : 0))
-  // It turns as far as it rolls, spins for joy on a pass, and rocks while it is unsure.
-  const spin =
-    walk / 4 +
-    (verdict === 'pass' ? ease(after, 0, 12) * Math.PI : 0) +
-    (verdict === 'unsure' && after >= 0 && after < 12 ? Math.sin((after / 6) * Math.PI) * 0.35 : 0)
-  // It breathes as it reads, and draws itself in when something failed.
-  const reach = verdict === 'fail' && after >= 0 ? 4 : t >= 10 && t < STAMPS - 6 && Math.floor(t / 3) % 2 ? 4 : 5
-  for (let ray = 0; ray < 8; ray++) {
-    const angle = spin + (ray * Math.PI) / 4
-    const long = ray % 2 === 0 ? reach : reach - 1
-    for (let d = 1; d <= long; d += 0.5) r(cx + Math.cos(angle) * d, cy + Math.sin(angle) * d, 1, 1, d > long - 1 ? SHADE : BODY)
+  const top = Math.round(3 - hop + (isSad ? 2 : 0))
+  // A round head.
+  r(cx - 2, top, 5, 1, BODY)
+  r(cx - 3, top + 1, 7, 1, BODY)
+  r(cx - 4, top + 2, 9, 4, BODY)
+  r(cx - 3, top + 6, 7, 1, SHADE)
+  r(cx - 2, top + 1, 1, 1, SHINE)
+  const isShut = t % 23 === 21 || (verdict === 'pass' && isDone)
+  for (const ex of [-3, 1]) {
+    if (isShut) r(cx + ex, top + 4, 3, 1, INK)
+    else {
+      r(cx + ex, top + 3, 3, 2, WHITE)
+      r(cx + ex + 1, top + (isSad ? 4 : 3), 1, verdict === 'unsure' && isDone && ex > 0 ? 2 : 1, INK)
+    }
   }
-  r(cx - 1, cy - 1, 3, 3, BODY)
+  // Four arms, rippling one after another while it moves and resting when it has finished.
+  const isStill = t >= FRAMES - 1 || isSad
+  for (let arm = 0; arm < 4; arm++) {
+    const side = arm < 2 ? -1 : 1
+    const from = cx + [-3, -1, 1, 3][arm]!
+    const wave = isStill ? 0 : Math.round(Math.sin(t / 1.5 + arm * 1.7))
+    r(from, top + 7, 1, 2, BODY)
+    r(from + wave, top + 9, 1, 1, BODY)
+    r(from + wave + side, isSad ? top + 9 : top + 9 - (wave > 0 ? 1 : 0), 1, 1, SHADE)
+  }
+  // Both outer arms go up on a pass.
+  if (verdict === 'pass' && isDone)
+    for (const side of [-1, 1]) {
+      r(cx + side * 5, top + 3, 1, 3, BODY)
+      r(cx + side * 6, top + 2, 1, 1, SHADE)
+    }
 
-  // A magnifying glass, out while it reads.
+  // A magnifying glass in one arm, out while it reads.
   if (t >= 10 && t < STAMPS - 6) {
     const gx = cx + 7
-    const gy = cy - 2 + Math.round(Math.sin(t / 1.6))
+    const gy = top + 1 + Math.round(Math.sin(t / 1.6))
+    r(cx + 5, gy + 3, 2, 1, BODY)
     r(gx, gy - 1, 3, 1, GOLD)
     r(gx - 1, gy, 1, 3, GOLD)
     r(gx + 3, gy, 1, 3, GOLD)
