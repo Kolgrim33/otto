@@ -6,7 +6,7 @@ import type { Check, Outcome, Proof, Verdict } from '../types'
 // As `src/scene.rs` draws them.
 const [WIDTH, ROWS, FRAMES] = [48, 9, 60]
 
-const proof = atom({ plugin: 'proof-card', key: 'proof' } as const, null)
+const proof = atom({ plugin: 'proof-card', key: 'proof' } as const, null, { shape: 'proof-2' })
 
 const KEY = 'inspector'
 const FRAME_MS = 80
@@ -43,8 +43,13 @@ async function rust($: EngineInterface, args: string[], stdin = ''): Promise<str
   return run?.exitCode === 0 ? run.stdout.split('\n').filter(Boolean) : []
 }
 
-async function play($: EngineInterface, live: Live, found: Proof) {
+async function play($: EngineInterface, live: Live, card: Omit<Proof, 'verdict' | 'still'>) {
   stop(live)
+  const args = ['card', String(card.changed), String(card.unverified.length), ...card.checks.map(c => c.outcome)]
+  const [verdict = 'unsure', ...frames] = await rust($, args)
+  live.frames = frames
+  // The last picture is kept with the card: a reload forgets `live`.
+  const found: Proof = { ...card, verdict: verdict as Verdict, still: frames.at(-1) ?? '' }
   if (live.animate && live.frames.length > 1) {
     live.frame = 0
     live.timer = $.clock.every(FRAME_MS, () => {
@@ -130,10 +135,7 @@ export const register: Register = (on, options) => {
       const ran = [...checks.values()]
       if (ran.length > 0 || changed.size > 0) {
         const unverified = [...changed.keys()].map(p => p.slice(p.lastIndexOf('/') + 1))
-        const files = unverified.length || 3
-        const [verdict = 'unsure', ...frames] = await rust($, ['card', String(files), String(unverified.length), ...ran.map(c => c.outcome)])
-        live.frames = frames
-        await play($, live, { verdict: verdict as Verdict, checks: ran, unverified, changed: files })
+        await play($, live, { checks: ran, unverified, changed: unverified.length || 3 })
       }
     }
 
@@ -147,10 +149,10 @@ export const register: Register = (on, options) => {
     const { verdict, unverified } = found
     const more = unverified.length - SHOWN
     let art = null
-    if (e.surface === 'terminal' && e.props.bodyColumns >= WIDTH + 4 && live.frames.length > 0) {
+    if (e.surface === 'terminal' && e.props.bodyColumns >= WIDTH + 4 && found.still !== '') {
       const { Raster } = $.ui.resolve(e)
       live.site = e.requestId
-      art = <Raster key={KEY} columns={WIDTH} rows={ROWS} cells={live.frames[live.frame] ?? live.frames.at(-1) ?? ''} />
+      art = <Raster key={KEY} columns={WIDTH} rows={ROWS} cells={live.frames[live.frame] ?? found.still} />
     }
 
     return (
@@ -163,7 +165,7 @@ export const register: Register = (on, options) => {
               {c.command.replace(/\s+/g, ' ').slice(0, 40)}: {SAYS[c.outcome]}
             </Text>
           ))}
-          {live.frames.length === 0 && <Text>Build it: cargo build --release in {$.plugin.root}</Text>}
+          {found.still === '' && <Text>Build it: cargo build --release in {$.plugin.root}</Text>}
           {found.checks.length === 0 && <Text>No test, build or lint ran.</Text>}
           {unverified.length > 0 && (
             <Text wrap="truncate-end">

@@ -1,7 +1,7 @@
 export type Outcome = 'pass' | 'fail' | 'unclear' | 'running'
 export type Verdict = 'pass' | 'fail' | 'unsure'
 export type Check = { command: string; outcome: Outcome }
-export type Proof = { verdict: Verdict; checks: Check[]; unverified: string[]; changed: number }
+export type Proof = { verdict: Verdict; checks: Check[]; unverified: string[]; changed: number; still: string }
 
 declare module 'claude-code' {
   interface PluginState {

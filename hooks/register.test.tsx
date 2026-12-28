@@ -19,3 +19,12 @@ test('the card reports an edit that no check has seen', async ($, on) => {
   expect((await ui.find({ type: 'Text', text: /a\.rs/ })) !== undefined).toBe(true)
   await ui.unmount()
 })
+
+test('after a reload the card still has its picture', async ($, on) => {
+  const stored = { verdict: 'pass', checks: [], unverified: [], changed: 1, still: 'IAAAAAAAAAEAAAAB'.repeat(432) }
+  on('state.get', () => ({ value: { value: { shape: 'proof-2', value: stored }, version: 1 } }))
+  const ui = await $.ui.mount({ plugin: 'proof-card', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, bodyColumns: 100 } } as never)
+
+  expect((await ui.find({ type: 'Raster' })) !== undefined).toBe(true)
+  await ui.unmount()
+})
