@@ -1,0 +1,9 @@
+[package]
+name = "proof-card"
+version = "0.2.0"
+edition = "2024"
+
+[dependencies]
+
+[profile.release]
+strip = true

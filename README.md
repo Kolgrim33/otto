@@ -10,11 +10,19 @@ A Claude Code mod. When Claude changes files or runs a check, a card above the p
 
 ## Install
 
-In Claude Code:
+Needs Rust.
 
+```sh
+git clone https://github.com/Kolgrim33/proof-card
+cd proof-card
+cargo build --release
 ```
-/plugin install proof-card --marketplace Kolgrim33/proof-card
-```
+
+Then add the folder to `CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json` under `env`.
+
+## Cost
+
+The logic and drawing are Rust with no dependencies. The mod never calls a model and adds nothing to the prompt. Only `/proof` leaves a one-line reply in the conversation.
 
 ## Limits
 
@@ -23,6 +31,7 @@ Only common test, build and lint commands are recognised. Shell edits are seen o
 ## Test
 
 ```sh
+cargo test
 claude plugin test .
 ```
 

@@ -1,9 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, Timer } from 'claude-code'
 
-import type { Check, Proof } from '../types'
-import { isCheck, outcomeOf, verdictOf } from './proof'
-import { cells, FRAMES, pixels, ROWS, WIDTH } from './scene'
+import type { Check, Outcome, Proof, Verdict } from '../types'
+
+// As `src/scene.rs` draws them.
+const [WIDTH, ROWS, FRAMES] = [48, 9, 60]
 
 const proof = atom({ plugin: 'proof-card', key: 'proof' } as const, null)
 
@@ -17,6 +18,8 @@ const SAYS = { pass: 'passed', fail: 'FAILED', unclear: 'unclear: exit code hidd
 type Live = {
   animate: boolean
   frame: number
+  /** The card's frames, drawn by the binary. */
+  frames: string[]
   timer?: Timer
   /** Where the card is drawn, for repainting it. */
   site?: string
@@ -33,13 +36,21 @@ const stop = (live: Live) => {
   live.frame = FRAMES - 1
 }
 
+/** The Rust side, which answers in lines; nothing when it isn't built. */
+async function rust($: EngineInterface, args: string[], stdin = ''): Promise<string[]> {
+  const run = await $.process.run([`${$.plugin.root}/target/release/proof-card`, ...args], { stdin }).catch(() => undefined)
+
+  return run?.exitCode === 0 ? run.stdout.split('\n').filter(Boolean) : []
+}
+
 async function play($: EngineInterface, live: Live, found: Proof) {
   stop(live)
-  if (live.animate) {
+  if (live.animate && live.frames.length > 1) {
     live.frame = 0
     live.timer = $.clock.every(FRAME_MS, () => {
       live.frame += 1
-      if (live.site !== undefined) void $.ui.blit({ requestId: live.site, key: KEY, cells: cells(pixels(live.frame, found.verdict, found.changed)) })
+      const art = live.frames[live.frame]
+      if (live.site !== undefined && art !== undefined) void $.ui.blit({ requestId: live.site, key: KEY, cells: art })
       if (live.frame >= FRAMES - 1) stop(live)
     })
   }
@@ -61,7 +72,7 @@ async function sweep($: EngineInterface, live: Live) {
 }
 
 export const register: Register = (on, options) => {
-  const live: Live = { animate: options.animate !== false, frame: FRAMES - 1, turnAt: 0, passedAt: 0, changed: new Map(), checks: new Map() }
+  const live: Live = { animate: options.animate !== false, frame: FRAMES - 1, frames: [], turnAt: 0, passedAt: 0, changed: new Map(), checks: new Map() }
   const { changed, checks } = live
 
   on('session.start', async ($, e, next) => {
@@ -96,11 +107,13 @@ export const register: Register = (on, options) => {
     if (e.tool === 'Edit' || e.tool === 'Write' || e.tool === 'NotebookEdit') {
       const path = e.tool === 'NotebookEdit' ? e.notebook_path : e.file_path
       if (out.isError !== true) changed.set(path, await $.clock.now())
-    } else if (e.tool === 'Bash' && isCheck(e.command)) {
+    } else if (e.tool === 'Bash') {
       const background = (out.result as { backgroundTaskId?: string } | undefined)?.backgroundTaskId
-      const outcome = outcomeOf(e.command, out.isError === true, out.text ?? '', background !== undefined)
+      const args = ['check', out.isError === true ? '1' : '0', background !== undefined ? '1' : '0']
+      const [outcome = 'none'] = await rust($, args, `${e.command}\0${out.text ?? ''}`)
+      if (outcome === 'none') return out
       checks.delete(e.command)
-      checks.set(e.command, { command: e.command, outcome })
+      checks.set(e.command, { command: e.command, outcome: outcome as Outcome })
       if (outcome === 'pass') {
         // shortcut: a file edited while the check ran counts as checked; compare with its start if that bites.
         live.passedAt = await $.clock.now()
@@ -117,7 +130,10 @@ export const register: Register = (on, options) => {
       const ran = [...checks.values()]
       if (ran.length > 0 || changed.size > 0) {
         const unverified = [...changed.keys()].map(p => p.slice(p.lastIndexOf('/') + 1))
-        await play($, live, { verdict: verdictOf(ran, unverified.length), checks: ran, unverified, changed: unverified.length || 3 })
+        const files = unverified.length || 3
+        const [verdict = 'unsure', ...frames] = await rust($, ['card', String(files), String(unverified.length), ...ran.map(c => c.outcome)])
+        live.frames = frames
+        await play($, live, { verdict: verdict as Verdict, checks: ran, unverified, changed: files })
       }
     }
 
@@ -131,14 +147,14 @@ export const register: Register = (on, options) => {
     const { verdict, unverified } = found
     const more = unverified.length - SHOWN
     let art = null
-    if (e.surface === 'terminal' && e.props.bodyColumns >= WIDTH + 4) {
+    if (e.surface === 'terminal' && e.props.bodyColumns >= WIDTH + 4 && live.frames.length > 0) {
       const { Raster } = $.ui.resolve(e)
       live.site = e.requestId
-      art = <Raster key={KEY} columns={WIDTH} rows={ROWS} cells={cells(pixels(live.frame, verdict, found.changed))} />
+      art = <Raster key={KEY} columns={WIDTH} rows={ROWS} cells={live.frames[live.frame] ?? live.frames.at(-1) ?? ''} />
     }
 
     return (
-      <Box borderStyle="round" borderColor={COLOR[verdict]} paddingX={1} gap={2} flexDirection={e.props.bodyColumns >= 90 ? 'row' : 'column'}>
+      <Box borderStyle="round" borderColor={COLOR[verdict]} paddingX={1} gap={2} flexDirection={e.props.bodyColumns >= 100 ? 'row' : 'column'}>
         {art}
         <Box flexDirection="column" flexShrink={1}>
           <Text bold color={COLOR[verdict]}>{HEAD[verdict]}</Text>
@@ -147,6 +163,7 @@ export const register: Register = (on, options) => {
               {c.command.replace(/\s+/g, ' ').slice(0, 40)}: {SAYS[c.outcome]}
             </Text>
           ))}
+          {live.frames.length === 0 && <Text>Build it: cargo build --release in {$.plugin.root}</Text>}
           {found.checks.length === 0 && <Text>No test, build or lint ran.</Text>}
           {unverified.length > 0 && (
             <Text wrap="truncate-end">
