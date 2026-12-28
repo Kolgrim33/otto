@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 test('the card reports an edit that no check has seen', async ($, on) => {
-  on('command.register', () => ({ value: { command: 'proof' } }))
+  on('command.register', () => ({ value: { command: 'otto' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('clock.now', () => ({ value: 1000 }))
   on('clock.every', () => ({ value: undefined }))
@@ -13,7 +13,7 @@ test('the card reports an edit that no check has seen', async ($, on) => {
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.tool.call({ tool: 'Edit', file_path: '/p/a.rs', old_string: 'a', new_string: 'b' })
   await $.turn.complete({ answer: 'done' } as never)
-  const ui = await $.ui.mount({ plugin: 'proof-card', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, bodyColumns: 100 } } as never)
+  const ui = await $.ui.mount({ plugin: 'otto', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, bodyColumns: 100 } } as never)
 
   expect((await ui.find({ type: 'Text', text: /Not proven/ })) !== undefined).toBe(true)
   expect((await ui.find({ type: 'Text', text: /a\.rs/ })) !== undefined).toBe(true)
@@ -23,7 +23,7 @@ test('the card reports an edit that no check has seen', async ($, on) => {
 test('after a reload the card still has its picture', async ($, on) => {
   const stored = { verdict: 'pass', checks: [], unverified: [], changed: 1, still: 'IAAAAAAAAAEAAAAB'.repeat(432) }
   on('state.get', () => ({ value: { value: { shape: 'proof-2', value: stored }, version: 1 } }))
-  const ui = await $.ui.mount({ plugin: 'proof-card', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, bodyColumns: 100 } } as never)
+  const ui = await $.ui.mount({ plugin: 'otto', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, bodyColumns: 100 } } as never)
 
   expect((await ui.find({ type: 'Raster' })) !== undefined).toBe(true)
   await ui.unmount()
@@ -39,7 +39,7 @@ test('one press asks Claude to verify, naming the files', async ($, on) => {
     sent.push(e.text)
     return { text: e.text }
   })
-  const ui = await $.ui.mount({ plugin: 'proof-card', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, bodyColumns: 100 } } as never)
+  const ui = await $.ui.mount({ plugin: 'otto', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, bodyColumns: 100 } } as never)
 
   await ui.press({ key: 'act' })
   expect(sent).toEqual(['Run the tests or build covering a.rs, without pipes, so the exit code counts. Reply briefly.'])

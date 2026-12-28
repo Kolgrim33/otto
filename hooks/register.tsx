@@ -6,7 +6,7 @@ import type { Check, Outcome, Proof, Verdict } from '../types'
 // As `src/scene.rs` draws them.
 const [WIDTH, ROWS, FRAMES] = [48, 9, 60]
 
-const proof = atom({ plugin: 'proof-card', key: 'proof' } as const, null, { shape: 'proof-2' })
+const proof = atom({ plugin: 'otto', key: 'proof' } as const, null, { shape: 'proof-2' })
 
 const KEY = 'inspector'
 const FRAME_MS = 80
@@ -38,7 +38,7 @@ const stop = (live: Live) => {
 
 /** The Rust side, which answers in lines; nothing when it isn't built. */
 async function rust($: EngineInterface, args: string[], stdin = ''): Promise<string[]> {
-  const run = await $.process.run([`${$.plugin.root}/target/release/proof-card`, ...args], { stdin }).catch(() => undefined)
+  const run = await $.process.run([`${$.plugin.root}/target/release/otto`, ...args], { stdin }).catch(() => undefined)
 
   return run?.exitCode === 0 ? run.stdout.split('\n').filter(Boolean) : []
 }
@@ -91,12 +91,12 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     live.turnAt = await $.clock.now()
-    await $.command.register({ name: 'proof', description: 'Replay the last proof card' })
+    await $.command.register({ name: 'otto', description: 'Replay the last proof card' })
 
     return next(e)
   })
 
-  on('command.run', { command: 'proof' }, async $ => {
+  on('command.run', { command: 'otto' }, async $ => {
     const last = await read($, proof)
     if (last === null) return { text: 'No proof card yet.' }
     await play($, live, last)
@@ -168,7 +168,7 @@ export const register: Register = (on, options) => {
       <Box borderStyle="round" borderColor={COLOR[verdict]} paddingX={1} gap={2} flexDirection={e.props.bodyColumns >= 100 ? 'row' : 'column'}>
         {art}
         <Box flexDirection="column" flexShrink={1}>
-          <Text bold color={COLOR[verdict]}>{HEAD[verdict]}</Text>
+          <Text bold color={COLOR[verdict]}>Otto: {HEAD[verdict]}</Text>
           {found.checks.slice(-SHOWN).map(c => (
             <Box flexDirection="column">
               <Text wrap="truncate-end">

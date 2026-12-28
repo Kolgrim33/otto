@@ -1,5 +1,5 @@
-//! usage: proof-card check <failed 0|1> <background 0|1>   (stdin: command, NUL, output)
-//!        proof-card card <files> <unchecked> [outcome...]  (prints the verdict, then one frame a line)
+//! usage: otto check <failed 0|1> <background 0|1>   (stdin: command, NUL, output)
+//!        otto card <files> <unchecked> [outcome...]  (prints the verdict, then one frame a line)
 use std::io::Read;
 
 mod scene;
@@ -135,7 +135,7 @@ fn main() {
             (0..scene::FRAMES + scene::LOOP).for_each(|t| println!("{}", scene::cells(&scene::pixels(t, v, files))));
         }
         _ => {
-            eprintln!("usage: proof-card check <failed> <background> | card <files> <unchecked> [outcome...]");
+            eprintln!("usage: otto check <failed> <background> | card <files> <unchecked> [outcome...]");
             std::process::exit(2);
         }
     }

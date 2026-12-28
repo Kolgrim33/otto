@@ -5,6 +5,6 @@ export type Proof = { verdict: Verdict; checks: Check[]; unverified: string[]; c
 
 declare module 'claude-code' {
   interface PluginState {
-    'proof-card': { proof: Proof | null }
+    'otto': { proof: Proof | null }
   }
 }

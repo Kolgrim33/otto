@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🐙 proof-card
+# 🐙 Otto
 
 **"Done!" But was it checked?**
 
@@ -10,6 +10,10 @@ with a little octopus who inspects the files and stamps the verdict.
 <img src="docs/verified.gif" alt="An octopus looks over three files with a magnifying glass, then a green check mark is stamped and it hops happily" width="400">
 
 </div>
+
+## About
+
+Otto is a small octopus who checks Claude's homework. When Claude says it is finished, he looks over the changed files and tells you whether any test, build or lint really backs that up. He is written in Rust and costs no tokens until you ask him to act.
 
 ## Three verdicts
 
@@ -32,7 +36,7 @@ with a little octopus who inspects the files and stamps the verdict.
 | **Fix it** | Asks Claude to fix the failing check and rerun it. |
 | **Verify** | Asks Claude to run the tests or build for the changed files. |
 | **Dismiss** | Closes the card. Your next message does too. |
-| `/proof` | Replays the last card. |
+| `/otto` | Replays the last card. |
 
 Reach the buttons by clicking them, or with `ctrl+x` then `tab`.
 
@@ -41,8 +45,8 @@ Reach the buttons by clicking them, or with `ctrl+x` then `tab`.
 You need [Rust](https://rustup.rs) 1.85 or later and a Claude Code version that supports mods.
 
 ```sh
-git clone https://github.com/Kolgrim33/proof-card
-cd proof-card
+git clone https://github.com/Kolgrim33/otto
+cd otto
 cargo build --release
 ```
 
@@ -51,7 +55,7 @@ Then add the folder to `~/.claude/settings.json` and restart Claude Code:
 ```json
 {
   "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "/full/path/to/proof-card"
+    "CLAUDE_CODE_PLUGIN_DIRS": "/full/path/to/otto"
   }
 }
 ```
@@ -64,7 +68,7 @@ To stop the animation, turn off **Animate the card** (`animate`) in the mod's se
 
 The mod never calls a model and adds nothing to your prompts. Checking and drawing happen locally.
 Tokens are spent only when you press **Fix it** or **Verify** (one short prompt, plus the work Claude then does),
-and a one-line reply when you run `/proof`.
+and a one-line reply when you run `/otto`.
 
 ## Checks it recognises
 
