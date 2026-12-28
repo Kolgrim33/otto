@@ -28,3 +28,20 @@ test('after a reload the card still has its picture', async ($, on) => {
   expect((await ui.find({ type: 'Raster' })) !== undefined).toBe(true)
   await ui.unmount()
 })
+
+test('one press asks Claude to verify, naming the files', async ($, on) => {
+  const stored = { verdict: 'unsure', checks: [], unverified: ['a.rs'], changed: 1, still: '' }
+  const sent: string[] = []
+  on('state.get', () => ({ value: { value: { shape: 'proof-2', value: stored }, version: 1 } }))
+  on('state.set', () => ({ value: { isSet: true, version: 2 } }))
+  on('clock.now', () => ({ value: 1000 }))
+  on('prompt.submit', (_, e) => {
+    sent.push(e.text)
+    return { text: e.text }
+  })
+  const ui = await $.ui.mount({ plugin: 'proof-card', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, bodyColumns: 100 } } as never)
+
+  await ui.press({ key: 'act' })
+  expect(sent).toEqual(['Run the tests or build covering a.rs, without pipes, so the exit code counts. Reply briefly.'])
+  await ui.unmount()
+})

@@ -76,6 +76,15 @@ async function sweep($: EngineInterface, live: Live) {
   }
 }
 
+/** One short prompt, sent only when the button is pressed. */
+function askFor({ checks, unverified }: Proof): string {
+  const broke = checks.filter(c => c.outcome === 'fail').map(c => `${c.command}${c.why ? ` (${c.why})` : ''}`)
+  if (broke.length > 0) return `Fix this failing check, then rerun it: ${broke.join('; ')}. Reply briefly.`
+  const what = unverified.length > 0 ? ` covering ${unverified.slice(0, 8).join(', ')}` : ''
+
+  return `Run the tests or build${what}, without pipes, so the exit code counts. Reply briefly.`
+}
+
 export const register: Register = (on, options) => {
   const live: Live = { animate: options.animate !== false, frame: FRAMES - 1, frames: [], turnAt: 0, passedAt: 0, changed: new Map(), checks: new Map() }
   const { changed, checks } = live
@@ -115,10 +124,10 @@ export const register: Register = (on, options) => {
     } else if (e.tool === 'Bash') {
       const background = (out.result as { backgroundTaskId?: string } | undefined)?.backgroundTaskId
       const args = ['check', out.isError === true ? '1' : '0', background !== undefined ? '1' : '0']
-      const [outcome = 'none'] = await rust($, args, `${e.command}\0${out.text ?? ''}`)
+      const [outcome = 'none', why] = await rust($, args, `${e.command}\0${out.text ?? ''}`)
       if (outcome === 'none') return out
       checks.delete(e.command)
-      checks.set(e.command, { command: e.command, outcome: outcome as Outcome })
+      checks.set(e.command, { command: e.command, outcome: outcome as Outcome, why })
       if (outcome === 'pass') {
         // shortcut: a file edited while the check ran counts as checked; compare with its start if that bites.
         live.passedAt = await $.clock.now()
@@ -161,9 +170,16 @@ export const register: Register = (on, options) => {
         <Box flexDirection="column" flexShrink={1}>
           <Text bold color={COLOR[verdict]}>{HEAD[verdict]}</Text>
           {found.checks.slice(-SHOWN).map(c => (
-            <Text wrap="truncate-end">
-              {c.command.replace(/\s+/g, ' ').slice(0, 40)}: {SAYS[c.outcome]}
-            </Text>
+            <Box flexDirection="column">
+              <Text wrap="truncate-end">
+                {c.command.replace(/\s+/g, ' ').slice(0, 40)}: {SAYS[c.outcome]}
+              </Text>
+              {c.why && (
+                <Text dimColor wrap="truncate-end">
+                  {c.why}
+                </Text>
+              )}
+            </Box>
           ))}
           {found.still === '' && <Text>Build it: cargo build --release in {$.plugin.root}</Text>}
           {found.checks.length === 0 && <Text>No test, build or lint ran.</Text>}
@@ -172,6 +188,20 @@ export const register: Register = (on, options) => {
               Changed, not checked since: {unverified.slice(0, SHOWN).join(', ')}
               {more > 0 ? ` (+${more} more)` : ''}
             </Text>
+          )}
+          {verdict !== 'pass' && (
+            <Button
+              key="act"
+              label={verdict === 'fail' ? 'Fix it' : 'Verify'}
+              onPress={async () => {
+                // A mod's own prompt skips its `prompt.submit` hook, so start the new turn here.
+                stop(live)
+                live.turnAt = await $.clock.now()
+                checks.clear()
+                await update($, proof, () => null)
+                await $.prompt.submit({ text: askFor(found), wait: false })
+              }}
+            />
           )}
           <Button
             key="dismiss"

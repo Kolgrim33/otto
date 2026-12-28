@@ -6,6 +6,8 @@ A Claude Code mod. When Claude changes files or runs a check, a card above the p
 - **A check failed**.
 - **Not proven**: files changed with no check after, or a pipe or `;` hid the exit code.
 
+A failed check shows the line that broke. **Fix it** and **Verify** send Claude one short prompt.
+
 `/proof` replays it. The `animate` option turns the animation off.
 
 ## Install
@@ -22,7 +24,7 @@ Then add the folder to `CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json` un
 
 ## Cost
 
-The logic and drawing are Rust with no dependencies. The mod never calls a model and adds nothing to the prompt. Only `/proof` leaves a one-line reply in the conversation.
+The logic and drawing are Rust with no dependencies. The mod never calls a model and adds nothing to your prompts. Tokens are spent only when you press **Fix it** or **Verify**, plus a one-line reply for `/proof`.
 
 ## Limits
 

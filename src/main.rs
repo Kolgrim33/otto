@@ -74,15 +74,19 @@ fn is_masked(text: &str, end: usize) -> bool {
     rest.contains(['|', ';', '\n', '&'])
 }
 
-fn says_failed(output: &str) -> bool {
-    output.lines().any(|line| {
-        let words: Vec<&str> = line.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
-        line.trim_start().starts_with("(fail)")
-            || line.starts_with("error:")
-            || line.starts_with("error[E")
-            || words.contains(&"FAILED")
-            || words.windows(2).any(|w| w[0].parse::<u64>().is_ok_and(|n| n > 0) && ["failed", "failing", "fail"].contains(&w[1]))
-    })
+fn reports_failure(line: &str) -> bool {
+    let words: Vec<&str> = line.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    line.trim_start().starts_with("(fail)")
+        || line.starts_with("error:")
+        || line.starts_with("error[E")
+        || words.contains(&"FAILED")
+        || words.windows(2).any(|w| w[0].parse::<u64>().is_ok_and(|n| n > 0) && ["failed", "failing", "fail"].contains(&w[1]))
+}
+
+/// The line that best says what broke: the first that reports it, else the last one printed.
+fn why(output: &str) -> Option<String> {
+    let line = output.lines().find(|l| reports_failure(l)).or_else(|| output.lines().rfind(|l| !l.trim().is_empty()))?;
+    Some(line.trim().chars().filter(|c| !c.is_control()).take(100).collect())
 }
 
 fn outcome(command: &str, output: &str, failed: bool, background: bool) -> Option<&'static str> {
@@ -91,7 +95,7 @@ fn outcome(command: &str, output: &str, failed: bool, background: bool) -> Optio
     let end = check_end(&text)?;
     Some(if background {
         "running"
-    } else if failed || says_failed(output) {
+    } else if failed || output.lines().any(reports_failure) {
         "fail"
     } else if is_masked(&text, end) {
         "unclear"
@@ -118,7 +122,11 @@ fn main() {
             let _ = std::io::stdin().read_to_end(&mut input);
             let input = String::from_utf8_lossy(&input);
             let (command, output) = input.split_once('\0').unwrap_or((&input, ""));
-            println!("{}", outcome(command, output, failed == "1", background == "1").unwrap_or("none"));
+            let found = outcome(command, output, failed == "1", background == "1").unwrap_or("none");
+            println!("{found}");
+            if let Some(line) = why(output).filter(|_| found == "fail") {
+                println!("{line}");
+            }
         }
         ["card", files, unchecked, ..] => {
             let (Ok(files), Ok(unchecked)) = (files.parse(), unchecked.parse()) else { std::process::exit(2) };
@@ -161,6 +169,13 @@ mod tests {
         assert_eq!(of("cargo test", "3 passed; 0 failed"), Some("pass"));
         assert_eq!(outcome("cargo test", "", true, false), Some("fail"));
         assert_eq!(outcome("cargo test", "", false, true), Some("running"));
+    }
+
+    #[test]
+    fn says_what_broke() {
+        assert_eq!(why("ok\ntest a ... FAILED\nnoise").as_deref(), Some("test a ... FAILED"));
+        assert_eq!(why("boom\n\n").as_deref(), Some("boom"));
+        assert_eq!(why(""), None);
     }
 
     #[test]
