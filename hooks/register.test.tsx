@@ -6,11 +6,13 @@ test('the card reports an edit that no check has seen', async ($, on) => {
   on('clock.now', () => ({ value: 1000 }))
   on('clock.every', () => ({ value: undefined }))
   on('ui.blit', () => ({ value: {} }))
-  on('process.run', (_, e) => ({ value: { exitCode: e.argv[0] === 'git' ? 1 : 0, stdout: 'unsure\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+  const ran: string[] = []
+  on('process.run', (_, e) => (ran.push(e.argv.join(' ')), { value: { exitCode: e.argv[0] === 'git' ? 1 : 0, stdout: 'unsure\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('tool.call', () => ({ result: {} }))
   on('turn.complete', () => ({ text: '' }))
 
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  expect(ran.includes('cargo build --release')).toBe(true)
   await $.tool.call({ tool: 'Edit', file_path: '/p/a.rs', old_string: 'a', new_string: 'b' })
   await $.turn.complete({ answer: 'done' } as never)
   const ui = await $.ui.mount({ plugin: 'otto', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, bodyColumns: 100 } } as never)

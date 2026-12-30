@@ -42,25 +42,15 @@ Reach the buttons by clicking them, or with `ctrl+x` then `tab`.
 
 ## Install
 
-You need [Rust](https://rustup.rs) 1.85 or later and a Claude Code version that supports mods.
+You need [Rust](https://rustup.rs) 1.85 or later and Claude Code 2.1.275 or later. In Claude Code:
 
-```sh
-git clone https://github.com/Kolgrim33/otto
-cd otto
-cargo build --release
+```
+/plugin install otto --marketplace Kolgrim33/otto
 ```
 
-Then add the folder to `~/.claude/settings.json` and restart Claude Code:
+Press `y` to add the marketplace, then pick a scope. Otto then loads in every session and builds himself on first start.
 
-```json
-{
-  "env": {
-    "CLAUDE_CODE_PLUGIN_DIRS": "/full/path/to/otto"
-  }
-}
-```
-
-If you already load other mods, add the path to the existing value, separated by `:`.
+To work on Otto instead, clone the repository and set `CLAUDE_CODE_PLUGIN_DIRS` to its full path in the `env` block of `~/.claude/settings.json`.
 
 To stop the animation, turn off **Animate the card** (`animate`) in the mod's settings.
 

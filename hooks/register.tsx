@@ -92,6 +92,8 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     live.turnAt = await $.clock.now()
     await $.command.register({ name: 'otto', description: 'Replay the last proof card' })
+    // An installed copy has no binary. Not awaited, so the session starts at once; a no-op when built.
+    void $.process.run(['cargo', 'build', '--release'], { cwd: $.plugin.root, timeoutMs: 120_000 }).catch(() => undefined)
 
     return next(e)
   })
