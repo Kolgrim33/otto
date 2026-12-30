@@ -75,7 +75,7 @@ and a one-line reply when you run `/otto`.
 - Other commands are not counted as checks.
 - Edits made by shell commands are only seen inside a git repository.
 - A check run in the background stays "still running".
-- A file edited while a check is running counts as checked.
+- A file saved while a check runs counts as not checked, even if the same command wrote it before testing.
 - The octopus is drawn in the terminal only. Elsewhere the card is text.
 
 ## How it works

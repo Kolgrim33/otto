@@ -44,6 +44,39 @@ test('one press asks Claude to verify, naming the files', async ($, on) => {
   const ui = await $.ui.mount({ plugin: 'otto', component: 'AbovePrompt', surface: 'terminal', props: { hasSurvey: false, bodyColumns: 100 } } as never)
 
   await ui.press({ key: 'act' })
-  expect(sent).toEqual(['Run the tests or build covering a.rs, without pipes, so the exit code counts. Reply briefly.'])
+  expect(sent).toEqual(['Run the tests or build covering a.rs as a command on its own, with no pipes and nothing chained after it. Reply briefly.'])
   await ui.unmount()
+})
+
+test('a file edited while the check ran is not verified', async ($, on) => {
+  let now = 1000
+  let finish = () => {}
+  let started = () => {}
+  const running = new Promise<void>(r => (started = r))
+  const carded: string[][] = []
+  on('clock.now', () => ({ value: ++now }))
+  on('clock.every', () => ({ value: undefined }))
+  on('process.run', (_, e) => {
+    if (e.argv[1] === 'card') carded.push(e.argv.slice(2))
+    return { value: { exitCode: e.argv[0] === 'git' ? 1 : 0, stdout: e.argv[1] === 'check' ? 'pass\n' : 'unsure\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
+  })
+  on('tool.call', async (_, e) => {
+    if (e.tool === 'Bash') {
+      started()
+      await new Promise<void>(r => (finish = r))
+    }
+    return { result: {} }
+  })
+  on('turn.complete', () => ({ text: '' }))
+
+  await $.tool.call({ tool: 'Edit', file_path: '/p/before.rs', old_string: 'a', new_string: 'b' })
+  const check = $.tool.call({ tool: 'Bash', command: 'cargo test' })
+  await running
+  await $.tool.call({ tool: 'Edit', file_path: '/p/during.rs', old_string: 'a', new_string: 'b' })
+  finish()
+  await check
+  await $.turn.complete({ answer: 'done' } as never)
+
+  // Only during.rs is left unchecked: one file, one passing check.
+  expect(carded).toEqual([['1', '1', 'pass']])
 })

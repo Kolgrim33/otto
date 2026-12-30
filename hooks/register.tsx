@@ -72,17 +72,20 @@ async function sweep($: EngineInterface, live: Live) {
     const path = `${root}/${entry.slice(3)}`
     const at = await $.fs.stat(path).then(s => s.mtimeMs, () => undefined)
     // Already checked, or from before this turn.
-    if (at !== undefined && at >= live.turnAt && at > live.passedAt) live.changed.set(path, at)
+    if (at !== undefined && at >= live.turnAt && at >= live.passedAt) live.changed.set(path, at)
   }
 }
+
+// Anything chained on, even `echo $?`, hides the exit code.
+const ALONE = 'as a command on its own, with no pipes and nothing chained after it'
 
 /** One short prompt, sent only when the button is pressed. */
 function askFor({ checks, unverified }: Proof): string {
   const broke = checks.filter(c => c.outcome === 'fail').map(c => `${c.command}${c.why ? ` (${c.why})` : ''}`)
-  if (broke.length > 0) return `Fix this failing check, then rerun it: ${broke.join('; ')}. Reply briefly.`
+  if (broke.length > 0) return `Fix this failing check, then rerun it ${ALONE}: ${broke.join('; ')}. Reply briefly.`
   const what = unverified.length > 0 ? ` covering ${unverified.slice(0, 8).join(', ')}` : ''
 
-  return `Run the tests or build${what}, without pipes, so the exit code counts. Reply briefly.`
+  return `Run the tests or build${what} ${ALONE}. Reply briefly.`
 }
 
 export const register: Register = (on, options) => {
@@ -118,6 +121,8 @@ export const register: Register = (on, options) => {
   })
 
   on('tool.call', async ($, e, next) => {
+    // A check only speaks for what was on disk when it started.
+    const startedAt = e.tool === 'Bash' ? await $.clock.now() : 0
     const out = await next(e)
     if (out.deny !== undefined) return out
     if (e.tool === 'Edit' || e.tool === 'Write' || e.tool === 'NotebookEdit') {
@@ -131,9 +136,8 @@ export const register: Register = (on, options) => {
       checks.delete(e.command)
       checks.set(e.command, { command: e.command, outcome: outcome as Outcome, why })
       if (outcome === 'pass') {
-        // shortcut: a file edited while the check ran counts as checked; compare with its start if that bites.
-        live.passedAt = await $.clock.now()
-        changed.clear()
+        live.passedAt = Math.max(live.passedAt, startedAt)
+        for (const [path, at] of changed) if (at < startedAt) changed.delete(path)
       }
     }
 

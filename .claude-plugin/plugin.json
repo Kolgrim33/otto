@@ -1,6 +1,6 @@
 {
   "name": "otto",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Otto the octopus: a card saying what was really checked after Claude changes code, with an animated octopus that stamps the verdict",
   "types": "./types/index.d.ts",
   "userConfig": {
